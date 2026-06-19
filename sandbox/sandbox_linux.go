@@ -27,12 +27,7 @@ func (s *linuxSandbox) Mode() string { return "landlock" }
 // ApplySelf restricts the current process using Landlock.
 // Must be called before any untrusted operations.
 func (s *linuxSandbox) ApplySelf(cfg Config) error {
-	paths := []*landlock.Path{
-		landlock.Shared(), // dynamic linker, shared libraries
-		landlock.Stdio(),  // /dev/null, /dev/zero, /dev/urandom, /proc/self/cmdline
-		landlock.TTY(),    // /dev/tty, terminfo (needed for bubbletea TUI)
-		landlock.DNS(),    // /etc/hosts, /etc/resolv.conf (for localhost resolution)
-	}
+	paths := defaultLinuxReadPaths()
 
 	for _, p := range cfg.AllowedReadPaths {
 		info, err := os.Stat(p)
@@ -80,6 +75,16 @@ func (s *linuxSandbox) ApplySelf(cfg Config) error {
 
 // WrapCommand is unused on Linux; the Agent self-sandboxes via ApplySelf.
 func (s *linuxSandbox) WrapCommand(_ *exec.Cmd, _ Config) error { return nil }
+
+func defaultLinuxReadPaths() []*landlock.Path {
+	return []*landlock.Path{
+		landlock.Shared(), // dynamic linker, shared libraries
+		landlock.Stdio(),  // /dev/null, /dev/zero, /dev/urandom, /proc/self/cmdline
+		landlock.TTY(),    // /dev/tty, terminfo (needed for bubbletea TUI)
+		landlock.DNS(),    // /etc/hosts, /etc/resolv.conf (for localhost resolution)
+		landlock.Certs(),  // system CA bundles for HTTPS LLM providers
+	}
+}
 
 func unavailableReason() string {
 	if _, err := landlock.Detect(); err != nil {
